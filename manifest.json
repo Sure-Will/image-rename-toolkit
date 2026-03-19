@@ -3,7 +3,7 @@
 	"name": "Image Rename Toolkit",
 	"version": "1.0.0",
 	"minAppVersion": "0.12.0",
-	"description": "Rename pasted images and attachments with flexible rules, padded numbering, and bilingual settings",
+	"description": "Rename pasted images and attachments with flexible rules, padded numbering, and bilingual settings.",
 	"author": "Sure-Will",
 	"authorUrl": "https://github.com/Sure-Will",
 	"isDesktopOnly": false
