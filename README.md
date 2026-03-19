@@ -1,5 +1,7 @@
 # Image Rename Toolkit
 
+[中文 README](./README.zh-CN.md)
+
 > A fork of Paste image rename, extended with padded duplicate numbering and bilingual settings.
 
 Image Rename Toolkit is an independent release built on top of [`reorx/obsidian-paste-image-rename`](https://github.com/reorx/obsidian-paste-image-rename). It is not an official release from the original author.
