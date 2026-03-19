@@ -35,11 +35,15 @@ import {
   sanitizer,
 } from './utils';
 
+type SettingsLanguage = 'zh' | 'en'
+
 interface PluginSettings {
 	// {{imageNameKey}}-{{DATE:YYYYMMDD}}
+	language: SettingsLanguage
 	imageNamePattern: string
 	dupNumberAtStart: boolean
 	dupNumberDelimiter: string
+	dupNumberMinDigits: number
 	dupNumberAlways: boolean
 	autoRename: boolean
 	handleAllAttachments: boolean
@@ -48,9 +52,11 @@ interface PluginSettings {
 }
 
 const DEFAULT_SETTINGS: PluginSettings = {
+	language: 'zh',
 	imageNamePattern: '{{fileName}}',
 	dupNumberAtStart: false,
 	dupNumberDelimiter: '-',
+	dupNumberMinDigits: 1,
 	dupNumberAlways: false,
 	autoRename: false,
 	handleAllAttachments: false,
@@ -59,6 +65,18 @@ const DEFAULT_SETTINGS: PluginSettings = {
 }
 
 const PASTED_IMAGE_PREFIX = 'Pasted image '
+const DUP_NUMBER_MIN_DIGITS_MIN = 1
+const DUP_NUMBER_MIN_DIGITS_MAX = 10
+
+function sanitizeDupNumberMinDigits(value: unknown): number {
+	const parsed = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10)
+	if (Number.isNaN(parsed)) return DEFAULT_SETTINGS.dupNumberMinDigits
+	return Math.min(DUP_NUMBER_MIN_DIGITS_MAX, Math.max(DUP_NUMBER_MIN_DIGITS_MIN, parsed))
+}
+
+function sanitizeSettingsLanguage(value: unknown): SettingsLanguage {
+	return value === 'en' ? 'en' : 'zh'
+}
 
 
 export default class PasteImageRenamePlugin extends Plugin {
@@ -337,11 +355,12 @@ export default class PasteImageRenamePlugin extends Plugin {
 		if (isNewNameExist || this.settings.dupNumberAlways) {
 			// get max number
 			const newNumber = dupNameNumbers.length > 0 ? Math.max(...dupNameNumbers) + 1 : 1
+			const formattedNumber = this.formatDuplicateNumber(newNumber)
 			// change newName
 			if (this.settings.dupNumberAtStart) {
-				newName = `${newNumber}${delimiter}${newNameStem}.${newNameExt}`
+				newName = `${formattedNumber}${delimiter}${newNameStem}.${newNameExt}`
 			} else {
-				newName = `${newNameStem}${delimiter}${newNumber}.${newNameExt}`
+				newName = `${newNameStem}${delimiter}${formattedNumber}.${newNameExt}`
 			}
 		}
 
@@ -357,6 +376,10 @@ export default class PasteImageRenamePlugin extends Plugin {
 		const file = view?.file
 		debugLog('active file', file?.path)
 		return file
+	}
+
+	formatDuplicateNumber(value: number): string {
+		return String(value).padStart(this.settings.dupNumberMinDigits, '0')
 	}
 	getActiveEditor() {
 		const view = this.app.workspace.getActiveViewOfType(MarkdownView)
@@ -375,6 +398,8 @@ export default class PasteImageRenamePlugin extends Plugin {
 
 	async loadSettings() {
 		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		this.settings.language = sanitizeSettingsLanguage(this.settings.language)
+		this.settings.dupNumberMinDigits = sanitizeDupNumberMinDigits(this.settings.dupNumberMinDigits)
 	}
 
 	async saveSettings() {
@@ -553,7 +578,64 @@ class ImageRenameModal extends Modal {
 	}
 }
 
-const imageNamePatternDesc = `
+interface SettingsTabStrings {
+	imageNamePatternName: string
+	imageNamePatternDesc: string
+	dupNumberAtStartName: string
+	dupNumberAtStartDesc: string
+	dupNumberDelimiterName: string
+	dupNumberDelimiterDesc: string
+	dupNumberMinDigitsName: string
+	dupNumberMinDigitsDesc: string
+	dupNumberAlwaysName: string
+	dupNumberAlwaysDesc: string
+	autoRenameName: string
+	autoRenameDesc: string
+	handleAllAttachmentsName: string
+	handleAllAttachmentsDesc: string
+	excludeExtensionPatternName: string
+	excludeExtensionPatternDesc: string
+	disableRenameNoticeName: string
+	disableRenameNoticeDesc: string
+}
+
+const SETTINGS_TAB_STRINGS: Record<SettingsLanguage, SettingsTabStrings> = {
+	zh: {
+		imageNamePatternName: '图片命名模式',
+		imageNamePatternDesc: `
+该模式用于决定新文件名如何生成。
+
+可用变量：
+- {{fileName}}：当前笔记文件名，不包含 ".md" 扩展名。
+- {{dirName}}：当前笔记所在目录名；如果笔记位于库根目录，该值为空。
+- {{imageNameKey}}：从当前 Markdown 文件 frontmatter 的 "imageNameKey" 字段读取。
+- {{DATE:$FORMAT}}：用 "$FORMAT" 格式化当前日期，"$FORMAT" 使用 Moment.js 格式字符串，例如 {{DATE:YYYY-MM-DD}}。
+
+示例，假设 fileName = "我的笔记"，imageNameKey = "foo"：
+- {{fileName}}：我的笔记、我的笔记-1、我的笔记-2
+- {{imageNameKey}}：foo、foo-1、foo-2
+- {{imageNameKey}}-{{DATE:YYYYMMDD}}：foo-20220408、foo-20220408-1、foo-20220408-2
+`,
+		dupNumberAtStartName: '重复编号放在开头（或结尾）',
+		dupNumberAtStartDesc: '开启后，重复编号会作为前缀加到文件名前；关闭时则作为后缀加到文件名后。',
+		dupNumberDelimiterName: '重复编号分隔符',
+		dupNumberDelimiterDesc: '用于生成重复编号前缀或后缀的分隔符。例如值为 "-" 时，后缀格式会是 "-1"、"-2"、"-3"，前缀格式会是 "1-"、"2-"、"3-"。只允许使用文件名可接受的字符。',
+		dupNumberMinDigitsName: '重复编号最少位数',
+		dupNumberMinDigitsDesc: '将重复编号补齐到至少这么多位。设为 2 时会得到 "-01"、"-02"、"-03"；设为 1 则保持原来的 "-1"、"-2"、"-3" 格式。',
+		dupNumberAlwaysName: '始终添加重复编号',
+		dupNumberAlwaysDesc: '开启后，即使文件名未重复，也会始终附加编号；关闭时只在发生重名时才附加编号。',
+		autoRenameName: '自动重命名',
+		autoRenameDesc: '默认情况下，插件会先弹出确认框再执行重命名。开启后，粘贴图片时会直接按规则自动重命名。',
+		handleAllAttachmentsName: '处理所有附件',
+		handleAllAttachmentsDesc: '默认情况下，插件只处理文件名以 "Pasted image " 开头的图片，也就是 Obsidian 粘贴内容时常见的命名方式。开启后，插件会处理库中所有新创建的附件。',
+		excludeExtensionPatternName: '排除扩展名模式',
+		excludeExtensionPatternDesc: '这个选项只在开启“处理所有附件”后生效。填写一个正则表达式，用来排除不需要处理的扩展名。只会读取第一行。',
+		disableRenameNoticeName: '禁用重命名通知',
+		disableRenameNoticeDesc: '如果你不想在重命名图片时看到插件通知，可以开启这个选项。注意：如果链接发生变化，Obsidian 自己弹出的通知不受此选项影响。',
+	},
+	en: {
+		imageNamePatternName: 'Image name pattern',
+		imageNamePatternDesc: `
 The pattern indicates how the new name should be generated.
 
 Available variables:
@@ -566,7 +648,25 @@ Here are some examples from pattern to image names (repeat in sequence), variabl
 - {{fileName}}: My note, My note-1, My note-2
 - {{imageNameKey}}: foo, foo-1, foo-2
 - {{imageNameKey}}-{{DATE:YYYYMMDD}}: foo-20220408, foo-20220408-1, foo-20220408-2
-`
+`,
+		dupNumberAtStartName: 'Duplicate number at start (or end)',
+		dupNumberAtStartDesc: 'If enabled, duplicate number will be added at the start as prefix for the image name, otherwise it will be added at the end as suffix for the image name.',
+		dupNumberDelimiterName: 'Duplicate number delimiter',
+		dupNumberDelimiterDesc: 'The delimiter to generate the number prefix/suffix for duplicated names. For example, if the value is "-", the suffix will be like "-1", "-2", "-3", and the prefix will be like "1-", "2-", "3-". Only characters that are valid in file names are allowed.',
+		dupNumberMinDigitsName: 'Duplicate number minimum digits',
+		dupNumberMinDigitsDesc: 'Pad duplicate numbers to at least this many digits. Set it to 2 for "-01", "-02", "-03". Use 1 to keep the original "-1", "-2", "-3" format.',
+		dupNumberAlwaysName: 'Always add duplicate number',
+		dupNumberAlwaysDesc: 'If enabled, duplicate number will always be added to the image name. Otherwise, it will only be added when the name is duplicated.',
+		autoRenameName: 'Auto rename',
+		autoRenameDesc: 'By default, the rename modal will always be shown to confirm before renaming, if this option is set, the image will be auto renamed after pasting.',
+		handleAllAttachmentsName: 'Handle all attachments',
+		handleAllAttachmentsDesc: 'By default, the plugin only handles images that starts with "Pasted image " in name, which is the prefix Obsidian uses to create images from pasted content. If this option is set, the plugin will handle all attachments that are created in the vault.',
+		excludeExtensionPatternName: 'Exclude extension pattern',
+		excludeExtensionPatternDesc: 'This option is only useful when "Handle all attachments" is enabled. Write a Regex pattern to exclude certain extensions from being handled. Only the first line will be used.',
+		disableRenameNoticeName: 'Disable rename notice',
+		disableRenameNoticeDesc: 'Turn off this option if you don\'t want to see the notice when renaming images. Note that Obsidian may display a notice when a link has changed, this option cannot disable that.',
+	},
+}
 
 class SettingTab extends PluginSettingTab {
 	plugin: PasteImageRenamePlugin;
@@ -579,10 +679,25 @@ class SettingTab extends PluginSettingTab {
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
+		const strings = SETTINGS_TAB_STRINGS[this.plugin.settings.language]
 
 		new Setting(containerEl)
-			.setName('Image name pattern')
-			.setDesc(imageNamePatternDesc)
+			.setName('界面语言 / Interface Language')
+			.setDesc('切换插件设置页的显示语言。Switch the display language for the plugin settings page.')
+			.addDropdown(dropdown => dropdown
+				.addOption('zh', '中文')
+				.addOption('en', 'English')
+				.setValue(this.plugin.settings.language)
+				.onChange(async (value) => {
+					this.plugin.settings.language = sanitizeSettingsLanguage(value)
+					await this.plugin.saveSettings()
+					this.display()
+				}
+			))
+
+		new Setting(containerEl)
+			.setName(strings.imageNamePatternName)
+			.setDesc(strings.imageNamePatternDesc)
 			.setClass('long-description-setting-item')
 			.addText(text => text
 				.setPlaceholder('{{imageNameKey}}')
@@ -594,8 +709,8 @@ class SettingTab extends PluginSettingTab {
 			));
 
 		new Setting(containerEl)
-			.setName('Duplicate number at start (or end)')
-			.setDesc(`If enabled, duplicate number will be added at the start as prefix for the image name, otherwise it will be added at the end as suffix for the image name.`)
+			.setName(strings.dupNumberAtStartName)
+			.setDesc(strings.dupNumberAtStartDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.dupNumberAtStart)
 				.onChange(async (value) => {
@@ -605,8 +720,8 @@ class SettingTab extends PluginSettingTab {
 				))
 
 		new Setting(containerEl)
-			.setName('Duplicate number delimiter')
-			.setDesc(`The delimiter to generate the number prefix/suffix for duplicated names. For example, if the value is "-", the suffix will be like "-1", "-2", "-3", and the prefix will be like "1-", "2-", "3-". Only characters that are valid in file names are allowed.`)
+			.setName(strings.dupNumberDelimiterName)
+			.setDesc(strings.dupNumberDelimiterDesc)
 			.addText(text => text
 				.setValue(this.plugin.settings.dupNumberDelimiter)
 				.onChange(async (value) => {
@@ -616,8 +731,22 @@ class SettingTab extends PluginSettingTab {
 			));
 
 		new Setting(containerEl)
-			.setName('Always add duplicate number')
-			.setDesc(`If enabled, duplicate number will always be added to the image name. Otherwise, it will only be added when the name is duplicated.`)
+			.setName(strings.dupNumberMinDigitsName)
+			.setDesc(strings.dupNumberMinDigitsDesc)
+			.addText(text => text
+				.setPlaceholder(String(DEFAULT_SETTINGS.dupNumberMinDigits))
+				.setValue(String(this.plugin.settings.dupNumberMinDigits))
+				.onChange(async (value) => {
+					const sanitizedValue = sanitizeDupNumberMinDigits(value)
+					this.plugin.settings.dupNumberMinDigits = sanitizedValue
+					text.setValue(String(sanitizedValue))
+					await this.plugin.saveSettings()
+				}
+			));
+
+		new Setting(containerEl)
+			.setName(strings.dupNumberAlwaysName)
+			.setDesc(strings.dupNumberAlwaysDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.dupNumberAlways)
 				.onChange(async (value) => {
@@ -627,8 +756,8 @@ class SettingTab extends PluginSettingTab {
 				))
 
 		new Setting(containerEl)
-			.setName('Auto rename')
-			.setDesc(`By default, the rename modal will always be shown to confirm before renaming, if this option is set, the image will be auto renamed after pasting.`)
+			.setName(strings.autoRenameName)
+			.setDesc(strings.autoRenameDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.autoRename)
 				.onChange(async (value) => {
@@ -638,10 +767,8 @@ class SettingTab extends PluginSettingTab {
 			));
 
 		new Setting(containerEl)
-			.setName('Handle all attachments')
-			.setDesc(`By default, the plugin only handles images that starts with "Pasted image " in name,
-			which is the prefix Obsidian uses to create images from pasted content.
-			If this option is set, the plugin will handle all attachments that are created in the vault.`)
+			.setName(strings.handleAllAttachmentsName)
+			.setDesc(strings.handleAllAttachmentsDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.handleAllAttachments)
 				.onChange(async (value) => {
@@ -651,9 +778,8 @@ class SettingTab extends PluginSettingTab {
 			));
 
 		new Setting(containerEl)
-			.setName('Exclude extension pattern')
-			.setDesc(`This option is only useful when "Handle all attachments" is enabled.
-			Write a Regex pattern to exclude certain extensions from being handled. Only the first line will be used.`)
+			.setName(strings.excludeExtensionPatternName)
+			.setDesc(strings.excludeExtensionPatternDesc)
 			.setClass('single-line-textarea')
 			.addTextArea(text => text
 				.setPlaceholder('docx?|xlsx?|pptx?|zip|rar')
@@ -665,9 +791,8 @@ class SettingTab extends PluginSettingTab {
 			));
 
 		new Setting(containerEl)
-			.setName('Disable rename notice')
-			.setDesc(`Turn off this option if you don't want to see the notice when renaming images.
-			Note that Obsidian may display a notice when a link has changed, this option cannot disable that.`)
+			.setName(strings.disableRenameNoticeName)
+			.setDesc(strings.disableRenameNoticeDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.disableRenameNotice)
 				.onChange(async (value) => {

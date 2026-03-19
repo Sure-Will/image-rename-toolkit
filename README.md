@@ -1,7 +1,21 @@
-# Obsidian paste image rename
+# Image Rename Toolkit
 
-> :loudspeaker: Starting from 1.4.0, Paste image rename becomes a general-purpose renaming plugin
-> that can handle all attachments added to the vault.
+> A fork of Paste image rename, extended with padded duplicate numbering and bilingual settings.
+
+Image Rename Toolkit is an independent release built on top of [`reorx/obsidian-paste-image-rename`](https://github.com/reorx/obsidian-paste-image-rename). It is not an official release from the original author.
+
+## What Changed In This Release
+
+- Added padded duplicate numbering, so names can be generated as `image-01`, `image-02`, `image-03`.
+- Added a bilingual settings interface with a Chinese / English switch.
+- Renamed and repackaged the plugin under a new plugin ID for independent distribution.
+
+## Upstream And License
+
+- Upstream project: [`reorx/obsidian-paste-image-rename`](https://github.com/reorx/obsidian-paste-image-rename)
+- Original author: `Reorx`
+- License: `MIT`
+- This repository keeps the original license and publishes additional modifications under the same license terms.
 
 This plugin is inspired by Zettlr, Zettlr shows a prompt that allows the user to rename the image, this is a great help if you want your images to be named and organized clearly.
 
@@ -11,10 +25,12 @@ This plugin is inspired by Zettlr, Zettlr shows a prompt that allows the user to
   ![image](https://user-images.githubusercontent.com/405972/162478462-b5ff4fc9-ade2-4ace-adcb-c6436479a7d9.png)
 </details>
 
-Paste image rename plugin not only implements Zettlr's feature, but also allows you to customize how the image name would be generated, and eventually free you from the hassle by automatically renaming the image according to the rules.
+Image Rename Toolkit keeps the original paste-and-rename workflow, while adding more control for sequential numbering and a bilingual settings interface.
 
 **Table of Contents**
-- [Obsidian paste image rename](#obsidian-paste-image-rename)
+- [Image Rename Toolkit](#image-rename-toolkit)
+  - [What Changed In This Release](#what-changed-in-this-release)
+  - [Upstream And License](#upstream-and-license)
   - [How to use](#how-to-use)
     - [Basic usage](#basic-usage)
     - [Set `imageNameKey` frontmatter](#set-imagenamekey-frontmatter)
@@ -26,6 +42,14 @@ Paste image rename plugin not only implements Zettlr's feature, but also allows 
   - [Settings](#settings)
 
 ## How to use
+
+### Community Plugin Release
+
+If this plugin is published to the Obsidian Community Plugins directory, install it there directly.
+
+For a manual install, copy `main.js`, `manifest.json`, and `styles.css` from a release into your vault plugin directory:
+
+`.obsidian/plugins/image-rename-toolkit/`
 
 ### Basic usage
 
@@ -70,6 +94,8 @@ The `-1` suffix is generated according to the default settings:
 - Because "Duplicate number at start" is false, suffix is used rather than prefix
 - "Duplicate number delimiter" `-` is put before the number `1`
 
+If you set "Duplicate number minimum digits" to `2`, the generated names will become `my-blog-01.png`, `my-blog-02.png`, `my-blog-03.png`.
+
 If we paste the third image without editing the "New name" input, its name will be "my-blog-2.png", the number is increased according to the largest number of "my-blog-?.png" in the attachment directory.
 
 This feature is especially powerful if you enable "Auto rename" in settings, you can just add new images without thinking, and they will be renamed sequentially by the pattern and `imageNameKey` set.
@@ -108,7 +134,7 @@ Note that this command has no confirmation, please use it with caution!
 
 > New in 1.4.0
 
-Paste image rename is not just a plugin for pasted images, it has the potential
+Image Rename Toolkit is not just a plugin for pasted images, it has the potential
 to handle all attachments that are added to the vault, no matter whether they are pasted
 or dragged.
 
@@ -149,6 +175,9 @@ that match the given extension pattern.
 - **Duplicate number delimiter**
 
   The delimiter to generate the number prefix/suffix for duplicated names. For example, if the value is `-`, the suffix will be like "-1", "-2", "-3", and the prefix will be like "1-", "2-", "3-".
+- **Duplicate number minimum digits**
+
+  Pad duplicate numbers to at least this many digits. Set it to `2` for names like `foo-01`, `foo-02`, `foo-03`. Use `1` to keep the original `foo-1`, `foo-2`, `foo-3` format.
 - **Auto rename**
 
   By default, the rename modal will always be shown to confirm before renaming, if this option is set, the image will be auto renamed after pasting.
