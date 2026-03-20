@@ -82,7 +82,7 @@ imageNameKey: my-blog
 
 插件保留了上游已有的两类批量能力：
 
-- `Batch rename embeded files (in the current file)`
+- `Batch rename embedded files (in the current file)`
 - `Batch rename all images instantly (in the current file)`
 
 前者适合按规则批量替换当前文档中的附件名，后者适合按当前设置直接批量整理图片。

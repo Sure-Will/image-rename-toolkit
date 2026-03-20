@@ -18,6 +18,16 @@ interface RenameTask {
 
 type renameFuncType = (file: TFile, name: string) => Promise<void>
 
+function showError(errorEl: HTMLElement, message: string) {
+	errorEl.textContent = message
+	errorEl.classList.remove('is-hidden')
+}
+
+function hideError(errorEl: HTMLElement) {
+	errorEl.textContent = ''
+	errorEl.classList.add('is-hidden')
+}
+
 export class ImageBatchRenameModal extends Modal {
 	activeFile: TFile
 	renameFunc: renameFuncType
@@ -41,28 +51,28 @@ export class ImageBatchRenameModal extends Modal {
 	onOpen() {
 		this.containerEl.addClass('image-rename-modal')
 		const { contentEl, titleEl } = this;
-		titleEl.setText('Batch rename embeded files')
+		titleEl.setText('Batch rename embedded files')
 
 		const namePatternSetting = new Setting(contentEl)
 			.setName('Name pattern')
 			.setDesc('Please input the name pattern to match files (regex)')
 			.addText(text => text
 				.setValue(this.state.namePattern)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.state.namePattern = value
 				}
 				))
 		const npInputEl = namePatternSetting.controlEl.children[0] as HTMLInputElement
 		npInputEl.focus()
 		const npInputState = lockInputMethodComposition(npInputEl)
-		npInputEl.addEventListener('keydown', async (e) => {
+		npInputEl.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter' && !npInputState.lock) {
 				e.preventDefault()
 				if (!this.state.namePattern) {
-					errorEl.innerText = 'Error: "Name pattern" could not be empty'
-					errorEl.style.display = 'block'
+					showError(errorEl, 'Name pattern cannot be empty.')
 					return
 				}
+				hideError(errorEl)
 				this.matchImageNames(tbodyEl)
 			}
 		})
@@ -72,14 +82,15 @@ export class ImageBatchRenameModal extends Modal {
 			.setDesc('Please input the extension pattern to match files (regex)')
 			.addText(text => text
 				.setValue(this.state.extPattern)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.state.extPattern = value
 				}
 				))
 		const extInputEl = extPatternSetting.controlEl.children[0] as HTMLInputElement
-		extInputEl.addEventListener('keydown', async (e) => {
+		extInputEl.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter') {
 				e.preventDefault()
+				hideError(errorEl)
 				this.matchImageNames(tbodyEl)
 			}
 		})
@@ -89,20 +100,24 @@ export class ImageBatchRenameModal extends Modal {
 			.setDesc('Please input the string to replace the matched name (use $1, $2 for regex groups)')
 			.addText(text => text
 				.setValue(this.state.nameReplace)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.state.nameReplace = value
 				}
 				))
 
 		const nrInputEl = nameReplaceSetting.controlEl.children[0] as HTMLInputElement
 		const nrInputState = lockInputMethodComposition(nrInputEl)
-		nrInputEl.addEventListener('keydown', async (e) => {
+		nrInputEl.addEventListener('keydown', (e) => {
 			if (e.key === 'Enter' && !nrInputState.lock) {
 				e.preventDefault()
+				hideError(errorEl)
 				this.matchImageNames(tbodyEl)
 			}
 		})
 
+		const errorEl = contentEl.createDiv({
+			cls: 'error is-hidden',
+		})
 
 		const matchedContainer = contentEl.createDiv({
 			cls: 'matched-container',
@@ -117,15 +132,15 @@ export class ImageBatchRenameModal extends Modal {
 							tag: 'tr',
 							children: [
 								{
-									tag: 'td',
-									text: 'Original path',
-								},
-								{
-									tag: 'td',
-									text: 'Renamed Name',
-								}
-							]
-						}
+								tag: 'td',
+								text: 'Original path',
+							},
+							{
+								tag: 'td',
+								text: 'Renamed name',
+							},
+						]
+					},
 					]
 				},
 				{
@@ -134,13 +149,6 @@ export class ImageBatchRenameModal extends Modal {
 			]
 		})
 		const tbodyEl = tableET.children[1].el
-
-		const errorEl = contentEl.createDiv({
-			cls: 'error',
-			attr: {
-				style: 'display: none;',
-			}
-		})
 
 		new Setting(contentEl)
 			.addButton(button => {
@@ -153,7 +161,7 @@ export class ImageBatchRenameModal extends Modal {
 							'Confirm rename all',
 							`Are you sure? This will rename all the ${this.state.renameTasks.length} images matched the pattern.`,
 							() => {
-								this.renameAll()
+								void this.renameAll()
 								this.close()
 							}
 						).open()

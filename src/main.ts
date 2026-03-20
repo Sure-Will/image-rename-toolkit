@@ -69,7 +69,10 @@ const DUP_NUMBER_MIN_DIGITS_MIN = 1
 const DUP_NUMBER_MIN_DIGITS_MAX = 10
 
 function sanitizeDupNumberMinDigits(value: unknown): number {
-	const parsed = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10)
+	if (typeof value !== 'number' && typeof value !== 'string') {
+		return DEFAULT_SETTINGS.dupNumberMinDigits
+	}
+	const parsed = typeof value === 'number' ? value : parseInt(value, 10)
 	if (Number.isNaN(parsed)) return DEFAULT_SETTINGS.dupNumberMinDigits
 	return Math.min(DUP_NUMBER_MIN_DIGITS_MAX, Math.max(DUP_NUMBER_MIN_DIGITS_MIN, parsed))
 }
@@ -85,9 +88,6 @@ export default class PasteImageRenamePlugin extends Plugin {
 	excludeExtensionRegex: RegExp
 
 	async onload() {
-		// eslint-disable-next-line @typescript-eslint/no-var-requires
-		const pkg = require('../package.json')
-		console.log(`Plugin loading: ${pkg.name} ${pkg.version} BUILD_ENV=${process.env.BUILD_ENV}`)
 		await this.loadSettings();
 
 		this.registerEvent(
@@ -102,36 +102,36 @@ export default class PasteImageRenamePlugin extends Plugin {
 				// always ignore markdown file creation
 				if (isMarkdownFile(file))
 					return
-				if (isPastedImage(file)) {
-					debugLog('pasted image created', file)
-					this.startRenameProcess(file, this.settings.autoRename)
-				} else {
-					if (this.settings.handleAllAttachments) {
-						debugLog('handleAllAttachments for file', file)
-						if (this.testExcludeExtension(file)) {
-							debugLog('excluded file by ext', file)
-							return
-						}
+					if (isPastedImage(file)) {
+						debugLog('pasted image created', file)
 						this.startRenameProcess(file, this.settings.autoRename)
+					} else {
+						if (this.settings.handleAllAttachments) {
+							debugLog('handleAllAttachments for file', file)
+							if (this.testExcludeExtension(file)) {
+								debugLog('excluded file by ext', file)
+								return
+							}
+							this.startRenameProcess(file, this.settings.autoRename)
+						}
 					}
-				}
-			})
-		)
+				})
+			)
 
 		const startBatchRenameProcess = () => {
 			this.openBatchRenameModal()
 		}
 		this.addCommand({
 			id: 'batch-rename-embeded-files',
-			name: 'Batch rename embeded files (in the current file)',
+			name: 'Batch rename embedded files (in the current file)',
 			callback: startBatchRenameProcess,
 		})
 		if (DEBUG) {
-			this.addRibbonIcon('wand-glyph', 'Batch rename embeded files', startBatchRenameProcess)
+			this.addRibbonIcon('wand-glyph', 'Batch rename embedded files', startBatchRenameProcess)
 		}
 
 		const batchRenameAllImages = () => {
-			this.batchRenameAllImages()
+			void this.batchRenameAllImages()
 		}
 		this.addCommand({
 			id: 'batch-rename-all-images',
@@ -147,11 +147,11 @@ export default class PasteImageRenamePlugin extends Plugin {
 
 	}
 
-	async startRenameProcess(file: TFile, autoRename = false) {
+	startRenameProcess(file: TFile, autoRename = false) {
 		// get active file first
 		const activeFile = this.getActiveFile()
 		if (!activeFile) {
-			new Notice('Error: No active file found.')
+			new Notice('No active file found.')
 			return
 		}
 
@@ -162,7 +162,7 @@ export default class PasteImageRenamePlugin extends Plugin {
 			this.openRenameModal(file, isMeaningful ? stem : '', activeFile.path)
 			return
 		}
-		this.renameFile(file, newName, activeFile.path, true)
+		void this.renameFile(file, newName, activeFile.path, true)
 	}
 
 	async renameFile(file: TFile, inputNewName: string, sourcePath: string, replaceCurrentLine?: boolean) {
@@ -203,8 +203,7 @@ export default class PasteImageRenamePlugin extends Plugin {
 		const line = editor.getLine(cursor.line)
 		const replacedLine = line.replace(linkText, newLinkText)
 		debugLog('current line -> replaced line', line, replacedLine)
-		// console.log('editor context', cursor, )
-		editor.transaction({
+			editor.transaction({
 			changes: [
 				{
 					from: {...cursor, ch: 0},
@@ -221,10 +220,10 @@ export default class PasteImageRenamePlugin extends Plugin {
 
 	openRenameModal(file: TFile, newName: string, sourcePath: string) {
 		const modal = new ImageRenameModal(
-			this.app, file as TFile, newName,
+			this.app, file, newName,
 			(confirmedName: string) => {
 				debugLog('confirmedName:', confirmedName)
-				this.renameFile(file, confirmedName, sourcePath, true)
+				void this.renameFile(file, confirmedName, sourcePath, true)
 			},
 			() => {
 				this.modals.splice(this.modals.indexOf(modal), 1)
@@ -237,12 +236,14 @@ export default class PasteImageRenamePlugin extends Plugin {
 
 	openBatchRenameModal() {
 		const activeFile = this.getActiveFile()
+		if (!activeFile) {
+			new Notice('No active file found.')
+			return
+		}
 		const modal = new ImageBatchRenameModal(
 			this.app,
 			activeFile,
-			async (file: TFile, name: string) => {
-				await this.renameFile(file, name, activeFile.path)
-			},
+			(file: TFile, name: string) => this.renameFile(file, name, activeFile.path),
 			() => {
 				this.modals.splice(this.modals.indexOf(modal), 1)
 			}
@@ -253,6 +254,10 @@ export default class PasteImageRenamePlugin extends Plugin {
 
 	async batchRenameAllImages() {
 		const activeFile = this.getActiveFile()
+		if (!activeFile) {
+			new Notice('No active file found.')
+			return
+		}
 		const fileCache = this.app.metadataCache.getFileCache(activeFile)
 		if (!fileCache || !fileCache.embeds) return
 		const extPatternRegex = /jpe?g|png|gif|tiff|webp/i
@@ -387,7 +392,9 @@ export default class PasteImageRenamePlugin extends Plugin {
 	}
 
 	onunload() {
-		this.modals.map(modal => modal.close())
+		for (const modal of this.modals) {
+			modal.close()
+		}
 	}
 
 	testExcludeExtension(file: TFile): boolean {
@@ -436,17 +443,14 @@ function isMarkdownFile(file: TAbstractFile): boolean {
 	return false
 }
 
-const IMAGE_EXTS = [
-	'jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg',
-]
+function showError(errorEl: HTMLElement, message: string) {
+	errorEl.textContent = message
+	errorEl.classList.remove('is-hidden')
+}
 
-function isImage(file: TAbstractFile): boolean {
-	if (file instanceof TFile) {
-		if (IMAGE_EXTS.contains(file.extension.toLowerCase())) {
-			return true
-		}
-	}
-	return false
+function hideError(errorEl: HTMLElement) {
+	errorEl.textContent = ''
+	errorEl.classList.add('is-hidden')
 }
 
 class ImageRenameModal extends Modal {
@@ -511,11 +515,15 @@ class ImageRenameModal extends Modal {
 							text: getNewPath(stem),
 						}
 					],
-				}
-			]
+					}
+				],
 		})
 
-		const doRename = async () => {
+		const errorEl = contentEl.createDiv({
+			cls: 'error is-hidden',
+		})
+
+		const doRename = () => {
 			debugLog('doRename', `stem=${stem}`)
 			this.renameFunc(getNewName(stem))
 		}
@@ -525,8 +533,9 @@ class ImageRenameModal extends Modal {
 			.setDesc('Please input the new name for the image (without extension)')
 			.addText(text => text
 				.setValue(stem)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					stem = sanitizer.filename(value)
+					hideError(errorEl)
 					infoET.children[1].children[1].el.innerText = getNewPath(stem)
 				}
 				))
@@ -534,24 +543,15 @@ class ImageRenameModal extends Modal {
 		const nameInputEl = nameSetting.controlEl.children[0] as HTMLInputElement
 		nameInputEl.focus()
 		const nameInputState = lockInputMethodComposition(nameInputEl)
-		nameInputEl.addEventListener('keydown', async (e) => {
-			// console.log('keydown', e.key, `lock=${nameInputState.lock}`)
-			if (e.key === 'Enter' && !nameInputState.lock) {
+			nameInputEl.addEventListener('keydown', (e) => {
+				if (e.key === 'Enter' && !nameInputState.lock) {
 				e.preventDefault()
 				if (!stem) {
-					errorEl.innerText = 'Error: "New name" could not be empty'
-					errorEl.style.display = 'block'
+					showError(errorEl, 'New name cannot be empty.')
 					return
 				}
 				doRename()
 				this.close()
-			}
-		})
-
-		const errorEl = contentEl.createDiv({
-			cls: 'error',
-			attr: {
-				style: 'display: none;',
 			}
 		})
 
@@ -676,21 +676,25 @@ class SettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	saveSettings() {
+		void this.plugin.saveSettings()
+	}
+
 	display(): void {
 		const { containerEl } = this;
 		containerEl.empty();
 		const strings = SETTINGS_TAB_STRINGS[this.plugin.settings.language]
 
 		new Setting(containerEl)
-			.setName('界面语言 / Interface Language')
-			.setDesc('切换插件设置页的显示语言。Switch the display language for the plugin settings page.')
+			.setName('界面语言 / Interface language')
+			.setDesc('切换插件设置页的显示语言。Switch the plugin settings page language.')
 			.addDropdown(dropdown => dropdown
 				.addOption('zh', '中文')
 				.addOption('en', 'English')
 				.setValue(this.plugin.settings.language)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.language = sanitizeSettingsLanguage(value)
-					await this.plugin.saveSettings()
+					this.saveSettings()
 					this.display()
 				}
 			))
@@ -702,9 +706,9 @@ class SettingTab extends PluginSettingTab {
 			.addText(text => text
 				.setPlaceholder('{{imageNameKey}}')
 				.setValue(this.plugin.settings.imageNamePattern)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.imageNamePattern = value;
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 
@@ -713,9 +717,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.dupNumberAtStartDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.dupNumberAtStart)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.dupNumberAtStart = value
-					await this.plugin.saveSettings()
+					this.saveSettings()
 				}
 				))
 
@@ -724,9 +728,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.dupNumberDelimiterDesc)
 			.addText(text => text
 				.setValue(this.plugin.settings.dupNumberDelimiter)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.dupNumberDelimiter = sanitizer.delimiter(value);
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 
@@ -736,11 +740,11 @@ class SettingTab extends PluginSettingTab {
 			.addText(text => text
 				.setPlaceholder(String(DEFAULT_SETTINGS.dupNumberMinDigits))
 				.setValue(String(this.plugin.settings.dupNumberMinDigits))
-				.onChange(async (value) => {
+				.onChange((value) => {
 					const sanitizedValue = sanitizeDupNumberMinDigits(value)
 					this.plugin.settings.dupNumberMinDigits = sanitizedValue
 					text.setValue(String(sanitizedValue))
-					await this.plugin.saveSettings()
+					this.saveSettings()
 				}
 			));
 
@@ -749,9 +753,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.dupNumberAlwaysDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.dupNumberAlways)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.dupNumberAlways = value
-					await this.plugin.saveSettings()
+					this.saveSettings()
 				}
 				))
 
@@ -760,9 +764,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.autoRenameDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.autoRename)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.autoRename = value;
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 
@@ -771,9 +775,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.handleAllAttachmentsDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.handleAllAttachments)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.handleAllAttachments = value;
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 
@@ -784,9 +788,9 @@ class SettingTab extends PluginSettingTab {
 			.addTextArea(text => text
 				.setPlaceholder('docx?|xlsx?|pptx?|zip|rar')
 				.setValue(this.plugin.settings.excludeExtensionPattern)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.excludeExtensionPattern = value;
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 
@@ -795,9 +799,9 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.disableRenameNoticeDesc)
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.disableRenameNotice)
-				.onChange(async (value) => {
+				.onChange((value) => {
 					this.plugin.settings.disableRenameNotice = value;
-					await this.plugin.saveSettings();
+					this.saveSettings();
 				}
 			));
 	}

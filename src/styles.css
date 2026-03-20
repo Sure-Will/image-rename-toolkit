@@ -58,6 +58,10 @@
 	padding: 10px;
 }
 
+.image-rename-modal .error.is-hidden {
+	display: none;
+}
+
 .image-rename-modal table {
 	font-size: .9em;
 	line-height: 1.8;

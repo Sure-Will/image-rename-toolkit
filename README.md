@@ -106,7 +106,7 @@ This feature is especially powerful if you enable "Auto rename" in settings, you
 
 > New in 1.3.0
 
-You can use the command "Batch rename embeded files in the current file"
+You can use the command "Batch rename embedded files in the current file"
 to rename images and other attachments (even notes) in the current file.
 
 ![](images/batch-renaming.png)
