@@ -579,6 +579,8 @@ class ImageRenameModal extends Modal {
 }
 
 interface SettingsTabStrings {
+	settingsLanguageName: string
+	settingsLanguageDesc: string
 	imageNamePatternName: string
 	imageNamePatternDesc: string
 	dupNumberAtStartName: string
@@ -595,15 +597,18 @@ interface SettingsTabStrings {
 	handleAllAttachmentsDesc: string
 	excludeExtensionPatternName: string
 	excludeExtensionPatternDesc: string
+	excludeExtensionPatternPlaceholder: string
 	disableRenameNoticeName: string
 	disableRenameNoticeDesc: string
 }
 
 const SETTINGS_TAB_STRINGS: Record<SettingsLanguage, SettingsTabStrings> = {
 	zh: {
+		settingsLanguageName: '界面语言',
+		settingsLanguageDesc: '切换插件设置页的显示语言。',
 		imageNamePatternName: '图片命名模式',
 		imageNamePatternDesc: `
-该模式用于决定新文件名如何生成。
+	该模式用于决定新文件名如何生成。
 
 可用变量：
 - {{fileName}}：当前笔记文件名，不包含 ".md" 扩展名。
@@ -630,10 +635,13 @@ const SETTINGS_TAB_STRINGS: Record<SettingsLanguage, SettingsTabStrings> = {
 		handleAllAttachmentsDesc: '默认情况下，插件只处理文件名以 "Pasted image " 开头的图片，也就是 Obsidian 粘贴内容时常见的命名方式。开启后，插件会处理库中所有新创建的附件。',
 		excludeExtensionPatternName: '排除扩展名模式',
 		excludeExtensionPatternDesc: '这个选项只在开启“处理所有附件”后生效。填写一个正则表达式，用来排除不需要处理的扩展名。只会读取第一行。',
+		excludeExtensionPatternPlaceholder: '示例：docx?|xlsx?|pptx?|zip|rar',
 		disableRenameNoticeName: '禁用重命名通知',
 		disableRenameNoticeDesc: '如果你不想在重命名图片时看到插件通知，可以开启这个选项。注意：如果链接发生变化，Obsidian 自己弹出的通知不受此选项影响。',
 	},
 	en: {
+		settingsLanguageName: 'Interface language',
+		settingsLanguageDesc: 'Switch the plugin settings page language.',
 		imageNamePatternName: 'Image name pattern',
 		imageNamePatternDesc: `
 The pattern indicates how the new name should be generated.
@@ -663,6 +671,7 @@ Here are some examples from pattern to image names (repeat in sequence), variabl
 		handleAllAttachmentsDesc: 'By default, the plugin only handles images that starts with "Pasted image " in name, which is the prefix Obsidian uses to create images from pasted content. If this option is set, the plugin will handle all attachments that are created in the vault.',
 		excludeExtensionPatternName: 'Exclude extension pattern',
 		excludeExtensionPatternDesc: 'This option is only useful when "Handle all attachments" is enabled. Write a Regex pattern to exclude certain extensions from being handled. Only the first line will be used.',
+		excludeExtensionPatternPlaceholder: 'Example: docx?|xlsx?|pptx?|zip|rar',
 		disableRenameNoticeName: 'Disable rename notice',
 		disableRenameNoticeDesc: 'Turn off this option if you don\'t want to see the notice when renaming images. Note that Obsidian may display a notice when a link has changed, this option cannot disable that.',
 	},
@@ -686,8 +695,8 @@ class SettingTab extends PluginSettingTab {
 		const strings = SETTINGS_TAB_STRINGS[this.plugin.settings.language]
 
 		new Setting(containerEl)
-			.setName('界面语言 / Interface language')
-			.setDesc('切换插件设置页的显示语言。Switch the plugin settings page language.')
+			.setName(strings.settingsLanguageName)
+			.setDesc(strings.settingsLanguageDesc)
 			.addDropdown(dropdown => dropdown
 				.addOption('zh', '中文')
 				.addOption('en', 'English')
@@ -786,7 +795,7 @@ class SettingTab extends PluginSettingTab {
 			.setDesc(strings.excludeExtensionPatternDesc)
 			.setClass('single-line-textarea')
 			.addTextArea(text => text
-				.setPlaceholder('docx?|xlsx?|pptx?|zip|rar')
+				.setPlaceholder(strings.excludeExtensionPatternPlaceholder)
 				.setValue(this.plugin.settings.excludeExtensionPattern)
 				.onChange((value) => {
 					this.plugin.settings.excludeExtensionPattern = value;
